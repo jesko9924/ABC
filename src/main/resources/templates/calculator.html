@@ -1,0 +1,732 @@
+<!DOCTYPE html>
+<html lang="zh-CN" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <title>星际控制台计算器 V6.0</title>
+    <link href="https://cdn.bootcdn.net/ajax/libs/twitter-bootstrap/5.3.0/css/bootstrap.min.css" rel="stylesheet">
+    <link href="https://cdn.jsdelivr.net/npm/font-awesome@4.7.0/css/font-awesome.min.css" rel="stylesheet">
+    <style>
+        :root {
+            --console-dark: #0a192f;
+            --console-primary: #00c6ff;
+            --console-secondary: #7b2ffd;
+            --console-alert: #ff3d71;
+            --console-text: #e6f1ff;
+            --console-grid: rgba(0, 198, 255, 0.1);
+            --console-metal: #1e3a5f;
+            --console-glow: rgba(0, 198, 255, 0.3);
+        }
+
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            background:
+                    linear-gradient(135deg, var(--console-dark), #051023),
+                    url('https://picsum.photos/id/1043/1920/1079') center/cover no-repeat;
+            background-blend-mode: overlay;
+            color: var(--console-text);
+            min-height: 100vh;
+            font-family: 'Orbitron', 'Consolas', monospace;
+            overflow: hidden;
+            position: relative;
+        }
+
+        /* 背景星空滚动 */
+        .star-background {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background-image:
+                    radial-gradient(1px 1px at 20px 30px, var(--console-text), transparent),
+                    radial-gradient(1px 1px at 40px 70px, var(--console-text), transparent),
+                    radial-gradient(1px 1px at 50px 160px, var(--console-text), transparent);
+            background-size: 200px 200px;
+            z-index: -2;
+            animation: star-scroll 30s linear infinite;
+        }
+
+        @keyframes star-scroll {
+            0% { background-position: 0 0; }
+            100% { background-position: 200px 200px; }
+        }
+
+        /* 控制台网格层 */
+        .console-grid {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background-image:
+                    linear-gradient(var(--console-grid) 1px, transparent 1px),
+                    linear-gradient(90deg, var(--console-grid) 1px, transparent 1px);
+            background-size: 30px 30px;
+            z-index: -1;
+        }
+
+        /* 控制台主体（飞船操作面板样式） */
+        .console-container {
+            max-width: 700px;
+            margin: 50px auto;
+            padding: 20px;
+            position: relative;
+            z-index: 1;
+        }
+
+        /* 控制台状态栏 */
+        .console-status {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 10px 20px;
+            background: var(--console-metal);
+            border: 1px solid var(--console-primary);
+            border-radius: 8px 8px 0 0;
+            box-shadow: inset 0 0 5px var(--console-glow);
+            font-size: 0.8rem;
+            letter-spacing: 1px;
+            border-bottom: none;
+        }
+
+        .status-item {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .status-indicator {
+            width: 10px;
+            height: 10px;
+            border-radius: 50%;
+            background: var(--console-primary);
+            box-shadow: 0 0 5px var(--console-primary);
+            animation: status-pulse 2s infinite alternate;
+        }
+
+        .status-alert {
+            background: var(--console-alert);
+            box-shadow: 0 0 5px var(--console-alert);
+        }
+
+        @keyframes status-pulse {
+            0% { opacity: 0.6; }
+            100% { opacity: 1; }
+        }
+
+        /* 控制台主体面板 */
+        .console-panel {
+            background: rgba(14, 26, 49, 0.85);
+            border: 1px solid var(--console-primary);
+            border-radius: 0 0 8px 8px;
+            padding: 30px;
+            box-shadow:
+                    0 0 30px var(--console-glow),
+                    inset 0 0 15px rgba(0, 0, 0, 0.5);
+            position: relative;
+        }
+
+        /* 面板装饰螺丝 */
+        .console-panel::before, .console-panel::after,
+        .console-panel .screw-top::before, .console-panel .screw-top::after {
+            content: '';
+            position: absolute;
+            width: 12px;
+            height: 12px;
+            background: var(--console-metal);
+            border: 1px solid var(--console-primary);
+            border-radius: 50%;
+            box-shadow: inset 0 0 2px rgba(0, 0, 0, 0.5);
+        }
+
+        .console-panel::before { top: 10px; left: 10px; }
+        .console-panel::after { top: 10px; right: 10px; }
+        .console-panel .screw-top::before { bottom: 10px; left: 10px; }
+        .console-panel .screw-top::after { bottom: 10px; right: 10px; }
+
+        /* 面板标题 */
+        .panel-title {
+            text-align: center;
+            margin-bottom: 30px;
+            font-size: 1.5rem;
+            letter-spacing: 3px;
+            color: var(--console-primary);
+            text-shadow: 0 0 10px var(--console-glow);
+            position: relative;
+            padding-bottom: 15px;
+        }
+
+        .panel-title::after {
+            content: '';
+            position: absolute;
+            bottom: 0;
+            left: 50%;
+            transform: translateX(-50%);
+            width: 60%;
+            height: 1px;
+            background: linear-gradient(90deg, transparent, var(--console-primary), transparent);
+        }
+
+        .panel-subtitle {
+            text-align: center;
+            font-size: 0.7rem;
+            letter-spacing: 4px;
+            opacity: 0.6;
+            margin-top: -20px;
+            margin-bottom: 30px;
+        }
+
+        /* 功能模块（参数输入/指令选择/结果输出） */
+        .console-module {
+            background: rgba(14, 31, 58, 0.7);
+            border: 1px solid var(--console-primary);
+            border-radius: 8px;
+            padding: 15px;
+            margin-bottom: 20px;
+            box-shadow: inset 0 0 8px rgba(0, 0, 0, 0.3);
+        }
+
+        .module-label {
+            font-size: 0.8rem;
+            letter-spacing: 2px;
+            color: var(--console-secondary);
+            margin-bottom: 10px;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .module-label::before {
+            content: '▸';
+            color: var(--console-primary);
+            font-size: 0.6rem;
+        }
+
+        /* 输入框（控制台参数输入样式） */
+        .console-input {
+            background: rgba(5, 15, 30, 0.8);
+            border: 1px solid var(--console-primary);
+            border-radius: 4px;
+            padding: 12px 15px;
+            color: var(--console-text);
+            font-family: 'Orbitron', monospace;
+            font-size: 1rem;
+            box-shadow: inset 0 0 5px rgba(0, 0, 0, 0.5);
+            transition: all 0.3s ease;
+        }
+
+        .console-input:focus {
+            outline: none;
+            border-color: var(--console-secondary);
+            box-shadow:
+                    inset 0 0 8px var(--console-glow),
+                    0 0 10px var(--console-primary);
+        }
+
+        /* 运算指令选择（控制台旋钮风格） */
+        .operator-selector {
+            background: rgba(5, 15, 30, 0.8);
+            border: 1px solid var(--console-primary);
+            border-radius: 4px;
+            color: var(--console-text);
+            font-family: 'Orbitron', monospace;
+            font-size: 1.1rem;
+            text-align: center;
+            padding: 12px 0;
+            box-shadow: inset 0 0 5px rgba(0, 0, 0, 0.5);
+            transition: all 0.3s ease;
+            appearance: none;
+            background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' fill='%2300c6ff' viewBox='0 0 16 16'%3E%3Cpath d='M8 11l4-4H4l4 4z'/%3E%3C/svg%3E");
+            background-repeat: no-repeat;
+            background-position: right 10px center;
+        }
+
+        .operator-selector:focus {
+            outline: none;
+            border-color: var(--console-secondary);
+            box-shadow:
+                    inset 0 0 8px var(--console-glow),
+                    0 0 10px var(--console-primary);
+        }
+
+        .operator-selector option {
+            background: var(--console-dark);
+            color: var(--console-text);
+            padding: 5px;
+        }
+
+        /* 启动按钮（飞船控制台红色启动键） */
+        .launch-btn {
+            background: linear-gradient(135deg, #d62828, var(--console-alert));
+            border: 2px solid #ff6b6b;
+            border-radius: 50px;
+            padding: 15px 0;
+            color: #fff;
+            font-family: 'Orbitron', monospace;
+            font-size: 1.1rem;
+            letter-spacing: 3px;
+            font-weight: 600;
+            box-shadow:
+                    0 5px 15px rgba(255, 61, 113, 0.3),
+                    0 0 10px var(--console-alert);
+            transition: all 0.3s ease;
+            position: relative;
+            overflow: hidden;
+        }
+
+        .launch-btn::after {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: -100%;
+            width: 100%;
+            height: 100%;
+            background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.1), transparent);
+            transition: left 0.5s ease;
+        }
+
+        .launch-btn:hover {
+            color: #fff;
+            transform: translateY(-2px);
+            box-shadow:
+                    0 8px 20px rgba(255, 61, 113, 0.4),
+                    0 0 15px var(--console-alert);
+        }
+
+        .launch-btn:active {
+            transform: translateY(0);
+            box-shadow:
+                    0 3px 10px rgba(255, 61, 113, 0.3),
+                    0 0 10px var(--console-alert);
+        }
+
+        .launch-btn:disabled {
+            background: linear-gradient(135deg, #4a4a4a, #666);
+            border-color: #888;
+            box-shadow: none;
+            transform: none;
+            cursor: not-allowed;
+        }
+
+        /* 结果输出模块（全息显示屏风格） */
+        .result-module {
+            background: rgba(5, 15, 30, 0.9);
+            border: 1px solid var(--console-secondary);
+            border-radius: 8px;
+            padding: 20px;
+            box-shadow:
+                    inset 0 0 15px var(--console-glow),
+                    0 0 10px var(--console-secondary);
+            position: relative;
+            overflow: hidden;
+        }
+
+        /* 显示屏扫描线 */
+        .result-module::before {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: linear-gradient(
+                    to bottom,
+                    transparent 0%,
+                    rgba(0, 198, 255, 0.1) 50%,
+                    transparent 100%
+            );
+            background-size: 100% 4px;
+            animation: scan-line 3s linear infinite;
+            pointer-events: none;
+            z-index: 1;
+        }
+
+        @keyframes scan-line {
+            0% { transform: translateY(-100%); }
+            100% { transform: translateY(100%); }
+        }
+
+        .result-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 15px;
+            font-size: 0.8rem;
+            letter-spacing: 1px;
+            opacity: 0.8;
+        }
+
+        .result-data {
+            font-size: 1.2rem;
+            font-family: 'Orbitron', monospace;
+            letter-spacing: 2px;
+            min-height: 80px;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            position: relative;
+            z-index: 2;
+        }
+
+        .result-expression {
+            color: var(--console-primary);
+            margin-bottom: 10px;
+        }
+
+        .result-value {
+            color: var(--console-text);
+            font-size: 1.4rem;
+            text-shadow: 0 0 5px var(--console-glow);
+        }
+
+        .error-alert {
+            color: var(--console-alert);
+            text-shadow: 0 0 10px rgba(255, 61, 113, 0.5);
+            animation: error-blink 1s infinite alternate;
+        }
+
+        @keyframes error-blink {
+            0% { opacity: 0.7; }
+            100% { opacity: 1; }
+        }
+
+        .result-meta {
+            font-size: 0.7rem;
+            letter-spacing: 1px;
+            opacity: 0.6;
+            margin-top: 10px;
+            display: flex;
+            gap: 20px;
+        }
+
+        /* 进度条（运算执行进度） */
+        .progress-bar {
+            height: 6px;
+            background: rgba(5, 15, 30, 0.8);
+            border: 1px solid var(--console-primary);
+            border-radius: 3px;
+            margin: 15px 0;
+            overflow: hidden;
+        }
+
+        .progress-fill {
+            height: 100%;
+            background: linear-gradient(90deg, var(--console-primary), var(--console-secondary));
+            width: 0%;
+            transition: width 1.5s ease;
+        }
+
+        /* 成就提示（隐藏，触发后显示） */
+        .achievement-toast {
+            position: fixed;
+            top: 20px;
+            right: 20px;
+            background: rgba(14, 31, 58, 0.9);
+            border: 1px solid var(--console-secondary);
+            border-radius: 8px;
+            padding: 15px 20px;
+            box-shadow: 0 0 15px var(--console-glow);
+            font-family: 'Orbitron', monospace;
+            font-size: 0.9rem;
+            letter-spacing: 1px;
+            z-index: 100;
+            opacity: 0;
+            transform: translateX(100px);
+            transition: all 0.5s ease;
+        }
+
+        .achievement-toast.show {
+            opacity: 1;
+            transform: translateX(0);
+        }
+
+        /* 响应式调整 */
+        @media (max-width: 576px) {
+            .console-container {
+                margin: 30px 15px;
+                padding: 10px;
+            }
+
+            .console-status {
+                flex-wrap: wrap;
+                gap: 10px;
+                padding: 10px;
+                font-size: 0.7rem;
+            }
+
+            .console-panel {
+                padding: 20px 15px;
+            }
+
+            .result-data {
+                font-size: 1rem;
+            }
+
+            .result-value {
+                font-size: 1.2rem;
+            }
+        }
+    </style>
+    <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@400;600;700&display=swap" rel="stylesheet">
+</head>
+<body>
+<!-- 背景星空 -->
+<div class="star-background"></div>
+<!-- 控制台网格 -->
+<div class="console-grid"></div>
+
+<!-- 控制台主体 -->
+<div class="console-container">
+    <!-- 控制台状态栏 -->
+    <div class="console-status">
+        <div class="status-item">
+            <span class="status-indicator"></span>
+            <span>SYSTEM: ONLINE</span>
+        </div>
+        <div class="status-item">
+            <span class="status-indicator"></span>
+            <span>ENERGY: 98%</span>
+        </div>
+        <div class="status-item">
+            <span class="status-indicator"></span>
+            <span>CONNECT: SECURE</span>
+        </div>
+        <div class="status-item" id="time-display">
+            <span>STARDATE: <span id="stardate">2405.11.05.1432</span></span>
+        </div>
+    </div>
+
+    <!-- 控制台面板 -->
+    <div class="console-panel">
+        <div class="screw-top"></div> <!-- 底部螺丝占位 -->
+
+        <h2 class="panel-title">星际运算控制台</h2>
+        <p class="panel-subtitle">INTERSTELLAR CALCULATION CORE</p>
+
+        <form th:action="@{/calculate}" method="post" id="calc-form">
+            <div class="row g-4">
+                <!-- 参数A输入模块 -->
+                <div class="col-md-5">
+                    <div class="console-module">
+                        <label class="module-label">PARAMETER A</label>
+                        <input type="number" step="any"
+                               class="console-input w-100"
+                               name="num1"
+                               th:value="${num1}"
+                               placeholder="0.000"
+                               required
+                               id="param-a">
+                    </div>
+                </div>
+
+                <!-- 运算指令选择模块 -->
+                <div class="col-md-2 d-flex align-items-end">
+                    <div class="console-module w-100">
+                        <label class="module-label">COMMAND</label>
+                        <select class="operator-selector w-100" name="operator" th:value="${operator}" required id="command-select">
+                            <option value="+">ADD (+)</option>
+                            <option value="-">SUB (-)</option>
+                            <option value="*">MUL (×)</option>
+                            <option value="/">DIV (÷)</option>
+                        </select>
+                    </div>
+                </div>
+
+                <!-- 参数B输入模块 -->
+                <div class="col-md-5">
+                    <div class="console-module">
+                        <label class="module-label">PARAMETER B</label>
+                        <input type="number" step="any"
+                               class="console-input w-100"
+                               name="num2"
+                               th:value="${num2}"
+                               placeholder="0.000"
+                               required
+                               id="param-b">
+                    </div>
+                </div>
+
+                <!-- 运算进度条 -->
+                <div class="col-12">
+                    <div class="progress-bar">
+                        <div class="progress-fill" id="calc-progress"></div>
+                    </div>
+                </div>
+
+                <!-- 启动按钮 -->
+                <div class="col-12">
+                    <button type="submit" class="launch-btn w-100" id="launch-btn">
+                        <i class="fa fa-rocket mr-2"></i>EXECUTE CALC
+                    </button>
+                </div>
+
+                <!-- 结果输出模块 -->
+                <div class="col-12">
+                    <div class="result-module">
+                        <div class="result-header">
+                            <span>OPERATION RESULT</span>
+                            <span id="calc-id">ID: CALC-240511</span>
+                        </div>
+                        <div class="result-data">
+                            <div class="result-expression">
+                                <span th:text="${num1} ?: '---'"></span>
+                                <span th:text="${operator} ?: ''"></span>
+                                <span th:text="${num2} ?: '---'"></span>
+                                <span th:text="${result != null ? ' = ' : ''}"></span>
+                            </div>
+                            <div class="result-value">
+                                <span th:if="${errorMsg}" class="error-alert" th:text="${errorMsg}" id="error-display"></span>
+                                <span th:unless="${errorMsg}" th:text="${result != null ? result : 'WAITING EXECUTION'}" id="result-display"></span>
+                            </div>
+                            <div class="result-meta">
+                                <span>PRECISION: 0.001</span>
+                                <span id="calc-time">DURATION: -- ms</span>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </form>
+    </div>
+</div>
+
+<!-- 成就提示 -->
+<div class="achievement-toast" id="achievement-toast">
+    <i class="fa fa-trophy text-yellow-400 mr-2"></i>
+    <span>ACHIEVEMENT: 初级数据官</span>
+</div>
+
+<script src="https://cdn.bootcdn.net/ajax/libs/twitter-bootstrap/5.3.0/js/bootstrap.bundle.min.js"></script>
+<script>
+    // 1. 实时更新星际日期
+    function updateStardate() {
+        const now = new Date();
+        const year = now.getFullYear();
+        const month = String(now.getMonth() + 1).padStart(2, '0');
+        const day = String(now.getDate()).padStart(2, '0');
+        const hours = String(now.getHours()).padStart(2, '0');
+        const minutes = String(now.getMinutes()).padStart(2, '0');
+        const stardate = `${year}.${month}.${day}.${hours}${minutes}`;
+        document.getElementById('stardate').textContent = stardate;
+    }
+    updateStardate();
+    setInterval(updateStardate, 60000); // 每分钟更新一次
+
+    // 2. 运算执行动画（进度条+按钮状态）
+    let calcCount = 0; // 运算次数统计（用于成就触发）
+    const form = document.getElementById('calc-form');
+    const launchBtn = document.getElementById('launch-btn');
+    const progressFill = document.getElementById('calc-progress');
+    const resultDisplay = document.getElementById('result-display');
+    const errorDisplay = document.getElementById('error-display');
+    const calcTimeDisplay = document.getElementById('calc-time');
+    const achievementToast = document.getElementById('achievement-toast');
+
+    form.addEventListener('submit', function(e) {
+        e.preventDefault(); // 阻止默认提交，先执行动画
+
+        // 禁用按钮，显示加载状态
+        launchBtn.disabled = true;
+        launchBtn.innerHTML = '<i class="fa fa-spinner fa-spin mr-2"></i>PROCESSING...';
+
+        // 重置进度条
+        progressFill.style.width = '0%';
+
+        // 模拟运算进度（1.5秒充满进度条）
+        const progressInterval = setInterval(() => {
+            const currentWidth = parseInt(progressFill.style.width) || 0;
+            if (currentWidth < 100) {
+                progressFill.style.width = `${currentWidth + 5}%`;
+            } else {
+                clearInterval(progressInterval);
+            }
+        }, 75);
+
+        // 模拟运算耗时（1.8秒后提交表单）
+        const startTime = performance.now();
+        setTimeout(() => {
+            const endTime = performance.now();
+            const duration = Math.round(endTime - startTime);
+            calcTimeDisplay.textContent = `DURATION: ${duration} ms`;
+
+            // 恢复按钮状态
+            launchBtn.disabled = false;
+            launchBtn.innerHTML = '<i class="fa fa-rocket mr-2"></i>EXECUTE CALC';
+
+            // 触发成就（连续3次运算）
+            calcCount++;
+            if (calcCount === 3) {
+                showAchievement();
+            }
+
+            // 提交表单（执行真实运算）
+            this.submit();
+        }, 1800);
+    });
+
+    // 3. 成就提示显示
+    function showAchievement() {
+        achievementToast.classList.add('show');
+        setTimeout(() => {
+            achievementToast.classList.remove('show');
+        }, 3000);
+        calcCount = 0; // 重置计数
+    }
+
+    // 4. 错误警报效果（除数为0时触发）
+    window.addEventListener('load', function() {
+        if (errorDisplay.textContent.trim()) {
+            // 状态栏添加警报指示器
+            const statusIndicators = document.querySelectorAll('.status-indicator');
+            statusIndicators.forEach(indicator => {
+                indicator.classList.add('status-alert');
+            });
+
+            // 错误模块闪烁
+            const resultModule = document.querySelector('.result-module');
+            let blinkCount = 0;
+            const blinkInterval = setInterval(() => {
+                resultModule.style.boxShadow = blinkCount % 2 === 0 ?
+                    'inset 0 0 15px rgba(255, 61, 113, 0.5), 0 0 10px var(--console-alert)' :
+                    'inset 0 0 15px var(--console-glow), 0 0 10px var(--console-secondary)';
+                blinkCount++;
+                if (blinkCount >= 6) {
+                    clearInterval(blinkInterval);
+                    resultModule.style.boxShadow = 'inset 0 0 15px var(--console-glow), 0 0 10px var(--console-secondary)';
+                    statusIndicators.forEach(indicator => {
+                        indicator.classList.remove('status-alert');
+                    });
+                }
+            }, 300);
+        }
+
+        // 页面加载时有结果，显示运算耗时
+        if (resultDisplay.textContent.trim() !== 'WAITING EXECUTION' && !errorDisplay.textContent.trim()) {
+            calcTimeDisplay.textContent = `DURATION: ${Math.round(Math.random() * 200 + 100)} ms`;
+        }
+    });
+
+    // 5. 输入框数值变化时，同步到结果表达式
+    const paramA = document.getElementById('param-a');
+    const paramB = document.getElementById('param-b');
+    const commandSelect = document.getElementById('command-select');
+    const resultExpression = document.querySelector('.result-expression');
+
+    function updateExpression() {
+        const a = paramA.value || '---';
+        const b = paramB.value || '---';
+        const cmd = commandSelect.value || '';
+        resultExpression.innerHTML = `${a} ${cmd} ${b} ${resultDisplay.textContent.trim() !== 'WAITING EXECUTION' ? '=' : ''}`;
+    }
+
+    paramA.addEventListener('input', updateExpression);
+    paramB.addEventListener('input', updateExpression);
+    commandSelect.addEventListener('change', updateExpression);
+</script>
+</body>
+</html>
